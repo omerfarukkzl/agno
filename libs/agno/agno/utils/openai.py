@@ -7,6 +7,28 @@ from agno.utils.log import log_error, log_warning
 from agno.utils.media import resolve_image_mime_type
 
 
+def openai_error_body(response: Any) -> Union[Dict[str, Any], str]:
+    """The error object of an OpenAI-style error response.
+
+    OpenAI nests it as ``{"error": {"message": ...}}``. Some OpenAI-compatible
+    servers (vLLM among them) send the fields at the top level instead, so a
+    body with a top-level ``message`` and no ``error`` is the error itself.
+    A body that is not JSON comes back as its text.
+    """
+    try:
+        body = response.json()
+    except Exception:
+        return response.text
+    if not isinstance(body, dict):
+        return response.text
+    error = body.get("error")
+    if error is not None:
+        return error
+    if "message" in body:
+        return body
+    return {}
+
+
 def audio_to_message(audio: Sequence[Audio]) -> List[Dict[str, Any]]:
     """
     Add audio to a message for the model. By default, we use the OpenAI audio format but other Models
